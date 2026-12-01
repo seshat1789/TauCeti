@@ -8,7 +8,7 @@ This research companion is based on [Tau Ceti PR #50480 at 08ab840e](https://git
 * `jointLaw_prefix_apply` gives the probability of a fixed state prefix and a measurable observation event. It integrates the joint density over that event.
 * `jointLaw_map_obs` identifies the observation prefix density with the forward likelihood. The two density theorems assume a σ-finite emission reference.
 
-These results address [HiddenMarkovModels §§1.2–1.3 and 2.1](https://github.com/TauCetiProject/TauCetiRoadmap/blob/ec3d042905f222db205d3ee3359c586652c1f511/TauCetiRoadmap/HiddenMarkovModels/README.md#L150-L339). Regular conditional-law identities are separate roadmap targets.
+These results address [HiddenMarkovModels §§1.2–1.3 and 2.1](https://github.com/TauCetiProject/TauCetiRoadmap/blob/ec3d042905f222db205d3ee3359c586652c1f511/TauCetiRoadmap/HiddenMarkovModels/README.md#L150-L339). The filter and posterior modules extend this construction to §§2.2–2.3.
 
 ## Reproduction
 
@@ -25,3 +25,18 @@ python research/hmm-pair-trajectory/verify_prefixes.py
 Verified with pinned Lean, warnings as errors, and the project’s fourteen scoped environment linters. The axiom audit on the three main theorems and independent Markov atom check reported only `propext`, `Classical.choice`, and `Quot.sound`.
 
 Prepared with OpenAI Codex (gpt-6.2-astra).
+
+## Filtering and conditional probabilities
+
+For countably many hidden states with measurable singletons and a σ-finite emission reference, the normalized forward weight of state s agrees almost everywhere with the regular conditional probability of ending in s given the observed prefix. The observation space can be arbitrary measurable. The proof integrates over each measurable set of observation records and uses uniqueness of densities.
+
+On a positive finite likelihood record the filter sums to one. The totalized filter is zero at a zero likelihood record, where the observations impose no value on a version of the regular conditional distribution. Infinite likelihood records also have zero filter by extended-real division and are null under the observation law. The predictive normalizers multiply to the likelihood.
+
+Reproduce the formal checks and the independent hidden-path enumeration from the repository root:
+
+```sh
+lake build TauCeti.Probability.HiddenMarkovModel.PosteriorChecks
+python research/hmm-pair-trajectory/verify_posterior.py
+```
+
+For the roadmap word 001 the observation atom has probability 15/128. Lean checks the actual conditional distribution at that atom is (2/5, 3/5). It also checks zero-filter propagation after an impossible emission. In a separate asymmetric two-state model with an impossible third symbol, exact path enumeration and normalized recursion agree on all 363 words of lengths one through five. At 001 the observation probability is 2459953/17150000 and the terminal probabilities are 1791530/2459953 and 668423/2459953.
