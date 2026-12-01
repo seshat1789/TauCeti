@@ -40,3 +40,14 @@ python research/hmm-pair-trajectory/verify_posterior.py
 ```
 
 For the roadmap word 001 the observation atom has probability 15/128. Lean checks the actual conditional distribution at that atom is (2/5, 3/5). It also checks zero-filter propagation after an impossible emission. In a separate asymmetric two-state model with an impossible third symbol, exact path enumeration and normalized recursion agree on all 363 words of lengths one through five. At 001 the observation probability is 2459953/17150000 and the terminal probabilities are 1791530/2459953 and 668423/2459953.
+
+## Hidden trajectories and conditionally independent emissions
+
+`jointLaw_map_states` identifies the whole hidden sequence as the Markov chain with its initial PMF and transition kernel. `jointLaw_map_state` gives the n-step marginal. Both hold for arbitrary measurable observation spaces. The joint prefix factors as the hidden-prefix law composed with independent coordinate emissions. For a nonempty standard Borel observation space, `condDistrib_observations_given_states` identifies the actual regular conditional law of the whole observation record given its hidden prefix with this product kernel, almost everywhere under the hidden-prefix law. These results need no σ-finiteness assumption on the emission reference.
+
+```sh
+lake build TauCeti.Probability.HiddenMarkovModel.Hidden
+python research/hmm-pair-trajectory/verify_hidden.py
+```
+
+The independent asymmetric example sums the pair-chain cylinders over all observation words, then conditions on each state word and compares with the product of emission rows. It checks 30 hidden cylinders, 1554 conditional observation atoms (including impossible emissions), and four time marginals.
