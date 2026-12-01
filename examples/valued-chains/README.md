@@ -13,6 +13,8 @@ For example, the chain $K\to K\to L$ has three ordinary intervals. Its six termi
 
 An arbitrary chain splits into its eventual kernels, which die before the terminal vertex, and its images, which form a nested flag in the terminal space. In a nonzero quadratic flag, one can choose an $L$-linear rank-one projection preserving every flag member. This forces the terminal space of an indecomposable to be an $L$-line, and every composite into it must be injective. Once the terminal space is a line, multiplication by a nonzero scalar identifies any two $K$-lines in it. The sequence of ordinary dimensions then determines all arrows up to isomorphism. [Splitting](ChainSplitting.lean) · [Flag projection](FiniteFlagProjection.lean) · [Quadratic functional](QuadraticFlagFunctional.lean) · [Raw-chain criterion](ChainSplittingClassification.lean)
 
+The companion proofs cover the fork orientation in rank three, ranks that recover multiplicities, and the associated matrix algebra. [Applications and replay](../valued-chain-applications/README.md)
+
 ### Reproducing the proofs
 
 Use the Lean toolchain and Mathlib revision in the contributor fork's checkout. From the repository root, run
