@@ -15,12 +15,25 @@ The same counts and cutoff hold for the finite compatible left modules of the tr
 
 These are machine-checked cases of the classical valued-quiver classification. Ringel states the general hereditary Artin-algebra theorem on page 4 of his lecture notes. The original source for the reflection method is Dlab and Ringel, *Indecomposable representations of graphs and algebras*, Memoirs of the AMS 173 (1976). [Ringel’s lecture notes](https://www.math.uni-bielefeld.de/~ringel/dynkin/sanya1.pdf#page=4) · [Dlab–Ringel memoir](https://books.google.com/books?id=jiTc5G8899AC) · [Question in the Tau Ceti review registry](https://github.com/TauCetiProject/TauCetiReviewSite/issues/1261)
 
+## Why the algebra is hereditary
+
+For every field extension $L/K$, every left module over the triangular algebra has a projective resolution of length at most one. For a module with corner map $g:W_K \to V$, the proof gives the resolution explicitly and shows that the module is projective exactly when $g$ is injective. This also proves that every submodule of a projective left module is projective. These statements allow infinite-dimensional modules.
+
+The simple module supported at the $L$-vertex has projective dimension one. It attains the upper bound, so the ring has left global dimension exactly one in the project's `TauCeti.globalDimension` definition. When $[L:K]$ is finite, the ring is also left Artinian. [Projective criterion and resolution](HereditaryTriangularModules.lean) · [Global dimension](TriangularGlobalDimension.lean)
+
 ## Reproduce the checks
 
 From the root of this fork revision, with the pinned Lean and Mathlib build available, run
 
 ```sh
 lake env python examples/valued-g2/replay.py
+```
+
+The default run checks the hereditary property as well as the classification. To also build the proof in Tau Ceti's global-dimension API, run
+
+```sh
+lake build TauCeti.RingTheory.GlobalDimension
+lake env python examples/valued-g2/replay.py --global-dimension
 ```
 
 The script compiles each support file into a fresh temporary directory with warnings treated as errors, then runs the independent finite-field enumeration. The enumeration constructs all 2,825 binary subspaces of $\mathbf F_8^2$, groups them under all 3,528 invertible matrices over $\mathbf F_8$, and tests decomposition using all 72 nontrivial idempotent matrices. Ten orbits are direct sums of blocks with one-dimensional targets. The eleventh is the indecomposable orbit of size 504 in dimensions (3,2).
