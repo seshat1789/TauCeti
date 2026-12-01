@@ -1,0 +1,25 @@
+import Complement
+import GabrielFromLifting
+import Regression
+import PerfectField
+import PerfectWedderburn
+import CompletePowerSeries
+import CompleteSeparable
+import SeparableConjugacy
+
+#print axioms InseparableExample.param_nonsquare
+#print axioms InseparableExample.root_not_separable
+#print axioms InseparableExample.quotient_surjective
+#print axioms InseparableExample.kernel_square_zero
+#print axioms InseparableExample.dimensions
+#print axioms InseparableExample.concrete_nonsplit
+#print axioms InseparableExample.no_separability_element
+#print axioms HochschildLift.isSeparabilityIdempotent_unramified
+#print axioms HochschildLift.exists_separabilityIdempotent_field
+#print axioms HochschildLift.exists_separabilityIdempotent_of_envelope
+#print axioms HochschildLift.exists_separabilityIdempotent_centralSimple
+#print axioms HochschildLift.section_of_separable_complete_kernel
+#print axioms HochschildLift.powerSeries_complete
+#print axioms HochschildLift.powerSeries_ideal_not_nilpotent
+#print axioms HochschildLift.constantTerm_has_section
+#print axioms HochschildLift.first_residue_not_unique
