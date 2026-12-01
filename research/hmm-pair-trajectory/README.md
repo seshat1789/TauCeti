@@ -51,3 +51,18 @@ python research/hmm-pair-trajectory/verify_hidden.py
 ```
 
 The independent asymmetric example sums the pair-chain cylinders over all observation words, then conditions on each state word and compares with the product of emission rows. It checks 30 hidden cylinders, 1554 conditional observation atoms (including impossible emissions), and four time marginals.
+
+## Prediction and smoothing
+
+After observing through time t, `condDistrib_state_eq_predict` gives the conditional probability of a state k steps later by propagating the filter through the k-step transition kernel. Its one-step conditional propagation lemma works for an arbitrary emission reference. The theorem expressed using the filter assumes a σ-finite reference.
+
+`condDistrib_state_eq_smooth` and `condDistrib_pair_eq_smoothPair` identify the actual regular conditional probabilities of a past state and of two consecutive states under the infinite pair law. Both use a σ-finite emission reference, countably many hidden states with measurable singletons, and a nonempty hidden state space. Observations can belong to any measurable space. The horizon is encoded by the number of future observations after the last state in the query: `smooth y t k a` conditions through t+k, and `smoothPair y t k a b` through t+1+k. The forward–backward likelihood identity holds for all weights, including zero and infinity.
+
+For the roadmap word 001 the smoothed time-zero state-zero probability is 4/5, compared with 3/4 after the first observation. The joint conditional probabilities of the states at times 0 and 1 are 27/40, 1/8, 3/40 and 1/8 in row order. Given only 00, the predicted probability of state zero at time 2 is 2/3. Lean checks these values. In an independent asymmetric model with an impossible symbol, direct path enumeration checks 784 pair entries and 496 predictions up to three steps ahead, alongside 301 null records. There the time-zero state-zero probability changes from 5/61 to 237425/2459953 after observing 001.
+
+```sh
+lake build TauCeti.Probability.HiddenMarkovModel.SmoothingChecks
+python research/hmm-pair-trajectory/verify_smoothing.py
+```
+
+These modules cover the state prediction and one- and two-slice smoothing identities in §§2.3 and 3.1–3.2 of the roadmap. The reduction from an arbitrary emission reference to its σ-finite active support and the conditional density of the next observation remain separate targets.
