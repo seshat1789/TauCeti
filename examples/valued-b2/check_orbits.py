@@ -1,5 +1,6 @@
 """Independently enumerate all two-by-two matrix orbits over F3 inside F9."""
 from collections import Counter, deque
+import argparse
 from itertools import product
 import json
 from pathlib import Path
@@ -37,6 +38,9 @@ def ranks(m):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--record", type=Path, help="write the orbit counts as JSON")
+    args = parser.parse_args()
     generator_powers = {1}
     x = 4
     while x not in generator_powers:
@@ -64,7 +68,8 @@ def main():
     result = {f"{r},{c}": count for (r, c), count in sorted(orbit_sizes.items())}
     assert sum(result.values()) == 9**4
     print(result)
-    (Path(__file__).parent / "finite-orbits.json").write_text(json.dumps(result, indent=2))
+    if args.record:
+        args.record.write_text(json.dumps(result, indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":
