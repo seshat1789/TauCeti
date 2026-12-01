@@ -173,6 +173,27 @@ end
 
 section
 
+namespace CubicSpecies
+
+universe u
+
+variable (K L : Type u) [Field K] [Field L] [Algebra K L]
+
+/-- Reflection at the base vertex with the degree of the field extension explicit. -/
+structure BaseReflectionAt (degree : ℕ) (o : Bool) where
+  reflect (X : IndecRep K L o) (nonzero : 0 < X.b) : IndecRep K L (!o)
+  dimension (X : IndecRep K L o) (h) :
+    let Y := reflect X h
+    Y.b = X.b ∧ X.a + Y.a = degree * X.b
+  detects (X Y : IndecRep K L o) (hx hy) :
+    (reflect X hx).Iso (reflect Y hy) → X.Iso Y
+
+end CubicSpecies
+
+end
+
+section
+
 open Module QuadraticSpecies SpeciesReflection
 
 namespace CubicSpecies
@@ -513,15 +534,15 @@ theorem exists_base_source_reflection (X : IndecRep K L false) (hb : 0 < X.b) :
     ← Module.finrank_mul_finrank K L X.W, Nat.add_comm] at hd
   exact ⟨quotientRep K L X hb,rfl,hd⟩
 
-/-- Reflection at the base vertex of a cubic field species in either orientation. -/
-noncomputable def baseReflection (hc : finrank K L = 3) (o : Bool) : VertexReflection K L o true := by
+/-- Reflection at the base vertex of a finite field extension in either orientation. -/
+noncomputable def baseReflectionAt (o : Bool) : BaseReflectionAt K L (finrank K L) o := by
   cases o with
   | true =>
     refine ⟨kernelRep K L, ?_, ?_⟩
     · intro X h
       have : Nontrivial X.W := Module.nontrivial_of_finrank_pos h
       have hd := kernelArrow_dimension K L X.arrow (reverse_surjective K L X.arrow X.indecomp)
-      rw [hc, Nat.add_comm] at hd
+      rw [Nat.add_comm] at hd
       exact ⟨rfl, hd⟩
     · intro X Y hx hy hi
       have : Nontrivial X.W := Module.nontrivial_of_finrank_pos hx
@@ -535,7 +556,7 @@ noncomputable def baseReflection (hc : finrank K L = 3) (o : Bool) : VertexRefle
       have : Nontrivial X.W := Module.nontrivial_of_finrank_pos h
       have hd := (LinearMap.range X.arrow).finrank_quotient_add_finrank
       rw [LinearMap.finrank_range_of_inj (forward_injective K L X.arrow X.indecomp),
-        ← Module.finrank_mul_finrank K L X.W, hc, Nat.add_comm] at hd
+        ← Module.finrank_mul_finrank K L X.W, Nat.add_comm] at hd
       exact ⟨rfl, hd⟩
     · intro X Y hx hy hi
       have : Nontrivial X.W := Module.nontrivial_of_finrank_pos hx
@@ -550,6 +571,12 @@ noncomputable def baseReflection (hc : finrank K L = 3) (o : Bool) : VertexRefle
       change F (B (D.symm (X.arrow x))) = _
       rw [← h,D.symm_apply_apply,sq,ht]
       rfl
+
+/-- The cubic specialization, compatible with the cubic classification interface. -/
+noncomputable def baseReflection (hc : finrank K L = 3) (o : Bool) : VertexReflection K L o true where
+  reflect := (baseReflectionAt K L o).reflect
+  dimension X h := by simpa only [hc, ite_true] using (baseReflectionAt K L o).dimension X h
+  detects := (baseReflectionAt K L o).detects
 
 end CubicSpecies
 

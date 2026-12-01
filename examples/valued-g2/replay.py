@@ -1,4 +1,4 @@
-"""Replay the cubic-field proofs with lake env python examples/valued-g2/replay.py."""
+"""Replay the finite-type classification with lake env python examples/valued-g2/replay.py."""
 import os
 from pathlib import Path
 import subprocess
@@ -8,10 +8,12 @@ from tempfile import TemporaryDirectory
 
 def main():
     here = Path(__file__).resolve().parent
-    sources = [here.parent / "valued-b2/QuadraticSpeciesClassification.lean"]
+    sources = [here.parent / "valued-b2" / filename for filename in (
+        "QuadraticSpeciesClassification.lean", "QuadraticTriangularModules.lean")]
     sources.extend(here / (module + ".lean") for module in (
         "SpeciesBaseReflection", "SpeciesExtensionReflection", "SpeciesReflectionIndecomposables",
-        "CubicSpeciesClassification", "CubicSpeciesChecks"))
+        "CubicSpeciesClassification", "CubicSpeciesChecks", "CubicTriangularModules",
+        "FieldSpeciesFiniteType", "FieldTriangularFiniteType", "FieldSpeciesChecks"))
     with TemporaryDirectory() as output:
         paths = [output, os.environ.get("LEAN_PATH", "")]
         env = dict(os.environ, LEAN_PATH=os.pathsep.join(p for p in paths if p))
