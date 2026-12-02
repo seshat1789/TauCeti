@@ -7,6 +7,7 @@ module
 
 public import TauCeti.Analysis.ODE.WeaklySingular.Basic
 public import TauCeti.Analysis.Normed.Operator.QuadraticCorrection.BilinearFixedPoint
+import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 import Mathlib.Topology.ContinuousMap.Compact
 import Mathlib.Topology.Order.ProjIcc
 
@@ -116,5 +117,147 @@ theorem exists_continuousOn_eq_add_integral_clm_apply_bilin [CompleteSpace X]
   have heq := DFunLike.congr_fun hw ⟨t, ht⟩
   rw [ContinuousMap.add_apply, hDt] at heq
   simpa [intervalPath, projIcc_of_mem hT ht, v] using heq.symm
+
+/-- Integrating a pointwise `(t-s)^{-a}` bound gains `t^{1-a}/(1-a)`. -/
+private theorem norm_intervalIntegral_le_rpow_sub {G : Type*} [NormedAddCommGroup G]
+    [NormedSpace ℝ G] {f : ℝ → G} {t a M : ℝ} (ht : 0 ≤ t) (ha : a < 1)
+    (hf : ∀ s ∈ Ioo 0 t, ‖f s‖ ≤ (t - s) ^ (-a) * M) :
+    ‖∫ s in 0..t, f s‖ ≤ t ^ (1 - a) / (1 - a) * M := by
+  have ha' : -1 < -a := by linarith
+  have hI : IntervalIntegrable (fun s : ℝ ↦ (t - s) ^ (-a)) volume 0 t := by
+    simpa only [sub_self, sub_zero] using
+      (intervalIntegral.intervalIntegrable_rpow' (a := t) (b := 0) ha').comp_sub_left t
+  calc
+    _ ≤ ∫ s in 0..t, (t - s) ^ (-a) * M := by
+      apply intervalIntegral.norm_integral_le_of_norm_le ht _ (hI.mul_const M)
+      filter_upwards [Measure.ae_ne volume t] with s hst hs
+      exact hf s ⟨hs.1, hs.2.lt_of_ne hst⟩
+    _ = _ := by
+      rw [intervalIntegral.integral_mul_const,
+        intervalIntegral.integral_comp_sub_left (fun s : ℝ ↦ s ^ (-a)) t, sub_self, sub_zero,
+        integral_rpow (Or.inl ha'), Real.zero_rpow (by linarith : -a + 1 ≠ 0), sub_zero,
+        show -a + 1 = 1 - a by ring]
+
+variable {Z : Type*} [NormedAddCommGroup Z] [NormedSpace ℝ Z]
+
+/-- A continuous quadratic Volterra solution with smallness measured only by a projected norm.
+The full norm of the free path may be arbitrary. The two mixed estimates control contraction
+in the full Banach space, and the projected estimate bounds the derivative component separately. -/
+theorem exists_continuousOn_eq_add_integral_clm_apply_bilin_of_seminorm
+    [CompleteSpace X] [CompleteSpace Z] (P : X →L[ℝ] Z)
+    (ha₀ : 0 < a) (ha : a < 1) (hT : 0 ≤ T)
+    (hS : ∀ y, ContinuousOn (S · y) (Ioi 0)) (hSC : ∀ t, 0 < t → ‖S t‖ ≤ C * t ^ (-a))
+    (hK : 0 ≤ K)
+    (hB : ∀ t, 0 < t → ∀ x y, ‖P (S t (B x y))‖ ≤ K * t ^ (-a) * (‖P x‖ * ‖P y‖) ∧
+      ‖S t (B x y)‖ ≤ K * t ^ (-a) * (‖P x‖ * ‖y‖) ∧
+      ‖S t (B x y)‖ ≤ K * t ^ (-a) * (‖x‖ * ‖P y‖))
+    {U : ℝ → X} {M N : ℝ} (hU : ContinuousOn U (Icc 0 T))
+    (hM : ∀ t ∈ Icc 0 T, ‖U t‖ ≤ M) (hN : ∀ t ∈ Icc 0 T, ‖P (U t)‖ ≤ N)
+    (hsmall : 4 * (T ^ (1 - a) / (1 - a) * K) * N < 1) :
+    ∃ u : ℝ → X, ContinuousOn u (Icc 0 T) ∧ (∀ t ∈ Icc 0 T, ‖u t‖ ≤ 2 * M) ∧
+      (∀ t ∈ Icc 0 T, ‖P (u t)‖ ≤ 2 * N) ∧
+      (∀ t ∈ Icc 0 T, IntervalIntegrable (fun s ↦ S (t - s) (B (u s) (u s))) volume 0 t) ∧
+      ∀ t ∈ Icc 0 T, u t = U t + ∫ s in 0..t, S (t - s) (B (u s) (u s)) := by
+  obtain ⟨D, -, hD⟩ := exists_unweighted_duhamel_bilin B ha₀ ha hT hS hSC
+    (norm_nonneg B) B.le_opNorm₂
+  let L := ContinuousLinearMap.compLeftContinuous ℝ (Icc 0 T) P
+  let v : C(Icc 0 T, X) := ⟨_, continuousOn_iff_continuous_domRestrict.mp hU⟩
+  let η := T ^ (1 - a) / (1 - a) * K
+  have hη : 0 ≤ η := by dsimp [η]; positivity
+  have hP (w : C(Icc 0 T, X)) (t : Icc 0 T) : ‖P (w t)‖ ≤ ‖L w‖ :=
+    ContinuousMap.norm_coe_le_norm (L w) t
+  have hfix (Q : X →L[ℝ] Z) (w z : C(Icc 0 T, X)) {A : ℝ} (hA : 0 ≤ A)
+      (hq : ∀ t, 0 < t → ∀ s, ‖Q (S t (B (intervalPath hT w s) (intervalPath hT z s)))‖ ≤
+        K * t ^ (-a) * A) (t : Icc 0 T) : ‖Q (D w z t)‖ ≤ η * A := by
+    have hint := intervalIntegrable_clm_apply_of_norm_le_rpow hS hSC
+      (continuousOn_weighted_bilinear_intervalPath B ha hT w z) ha (by linarith) t.property
+    rw [hD, ← Q.intervalIntegral_comp_comm hint]
+    apply (norm_intervalIntegral_le_rpow_sub t.property.1 ha (M := K * A) ?_).trans
+    · dsimp [η]
+      rw [← mul_assoc]
+      gcongr <;> first | exact t.property.1 | exact t.property.2
+    · intro s hs
+      exact (hq _ (sub_pos.2 hs.2) s).trans_eq (by ring)
+  have hall (w z : C(Icc 0 T, X)) {A : ℝ} (hA : 0 ≤ A)
+      (hq : ∀ t, 0 < t → ∀ s, ‖S t (B (intervalPath hT w s) (intervalPath hT z s))‖ ≤
+        K * t ^ (-a) * A) : ‖D w z‖ ≤ η * A := by
+    apply (ContinuousMap.norm_le _ (mul_nonneg hη hA)).2
+    intro t
+    rw [hD]
+    apply (norm_intervalIntegral_le_rpow_sub t.property.1 ha (M := K * A) ?_).trans
+    · dsimp [η]
+      rw [← mul_assoc]
+      gcongr <;> first | exact t.property.1 | exact t.property.2
+    · intro s hs
+      exact (hq _ (sub_pos.2 hs.2) s).trans_eq (by ring)
+  have hDp (w z : C(Icc 0 T, X)) : ‖L (D w z)‖ ≤ η * ‖L w‖ * ‖L z‖ := by
+    rw [mul_assoc]
+    apply (ContinuousMap.norm_le _ (by positivity)).2
+    intro t
+    apply hfix P w z (by positivity) _ t
+    intro t ht s
+    exact (hB t ht _ _).1.trans (by gcongr <;> apply hP)
+  have hDl (w z : C(Icc 0 T, X)) : ‖D w z‖ ≤ η * ‖L w‖ * ‖z‖ := by
+    rw [mul_assoc]
+    apply hall w z (by positivity)
+    intro t ht s
+    exact (hB t ht _ _).2.1.trans (by
+      gcongr
+      · apply hP
+      · apply ContinuousMap.norm_coe_le_norm)
+  have hDr (w z : C(Icc 0 T, X)) : ‖D w z‖ ≤ η * ‖w‖ * ‖L z‖ := by
+    rw [mul_assoc]
+    apply hall w z (by positivity)
+    intro t ht s
+    exact (hB t ht _ _).2.2.trans (by
+      gcongr
+      · apply ContinuousMap.norm_coe_le_norm
+      · apply hP)
+  have hv : ‖v‖ ≤ M := (ContinuousMap.norm_le _ ((norm_nonneg _).trans (hM 0 ⟨le_rfl, hT⟩))).2
+    fun t ↦ hM _ t.property
+  have hvP : ‖L v‖ ≤ N :=
+    (ContinuousMap.norm_le _ ((norm_nonneg _).trans (hN 0 ⟨le_rfl, hT⟩))).2 fun t ↦ hN _ t.property
+  obtain ⟨w, hw, hwp, hwm, -⟩ := D.exists_add_apply_apply_eq_of_seminorm
+    (p := (normSeminorm ℝ _).comp L.toLinearMap) (continuous_norm.comp L.continuous)
+    hη hDp hDl hDr ((mul_le_mul_of_nonneg_left hvP (by positivity)).trans_lt hsmall)
+  refine ⟨intervalPath hT w, (intervalPath_continuous hT w).continuousOn, fun t _ ↦
+    (ContinuousMap.norm_coe_le_norm _ _).trans (hwm.trans (by gcongr)), fun t _ ↦
+    (hP w _).trans (hwp.trans (by change 2 * ‖L v‖ ≤ 2 * N; gcongr)), fun t ht ↦ ?_, fun t ht ↦ ?_⟩
+  · exact intervalIntegrable_clm_apply_of_norm_le_rpow hS hSC
+      (continuousOn_weighted_bilinear_intervalPath B ha hT w w) ha (by linarith) ht
+  have heq := DFunLike.congr_fun hw ⟨t, ht⟩
+  rw [ContinuousMap.add_apply, hD] at heq
+  simpa [intervalPath, projIcc_of_mem hT ht, v] using heq.symm
+
+/-- A component of a continuous Volterra solution is controlled by its own free component
+when the other factor in the quadratic term is small. -/
+theorem norm_clm_apply_le_two_mul_of_eq_add_integral [CompleteSpace X]
+    {Z : Type*} [NormedAddCommGroup Z] [NormedSpace ℝ Z] [CompleteSpace Z]
+    (Q : X →L[ℝ] Z) {U u : ℝ → X} {M k : ℝ} (hT : 0 ≤ T) (ha : a < 1)
+    (hu : ContinuousOn u (Icc 0 T)) (hM : ∀ t ∈ Icc 0 T, ‖Q (U t)‖ ≤ M)
+    (hI : ∀ t ∈ Icc 0 T, IntervalIntegrable (fun s ↦ S (t - s) (B (u s) (u s))) volume 0 t)
+    (heq : ∀ t ∈ Icc 0 T, u t = U t + ∫ s in 0..t, S (t - s) (B (u s) (u s)))
+    (hk : 0 ≤ k) (hsmall : T ^ (1 - a) / (1 - a) * k ≤ 1 / 2)
+    (hb : ∀ t ∈ Icc 0 T, ∀ s ∈ Ioo 0 t,
+      ‖Q (S (t - s) (B (u s) (u s)))‖ ≤ (t - s) ^ (-a) * (k * ‖Q (u s)‖)) :
+    ∀ t ∈ Icc 0 T, ‖Q (u t)‖ ≤ 2 * M := by
+  obtain ⟨t, ht, hmax⟩ := isCompact_Icc.exists_isMaxOn (nonempty_Icc.2 hT)
+    (Q.continuous.comp_continuousOn hu).norm
+  have hD : ‖Q (∫ s in 0..t, S (t - s) (B (u s) (u s)))‖ ≤
+      (1 / 2 : ℝ) * ‖Q (u t)‖ := by
+    rw [← Q.intervalIntegral_comp_comm (hI t ht)]
+    apply (norm_intervalIntegral_le_rpow_sub ht.1 ha (M := k * ‖Q (u t)‖) ?_).trans
+    · rw [← mul_assoc]
+      exact mul_le_mul_of_nonneg_right ((mul_le_mul_of_nonneg_right
+        (div_le_div_of_nonneg_right (Real.rpow_le_rpow ht.1 ht.2 (by linarith)) (by linarith))
+        hk).trans hsmall) (norm_nonneg _)
+    · intro s hs
+      exact (hb t ht s hs).trans (mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left
+        (hmax ⟨hs.1.le, hs.2.le.trans ht.2⟩) hk) (Real.rpow_nonneg (sub_nonneg.2 hs.2.le) _))
+  have h := congrArg Q (heq t ht)
+  rw [map_add] at h
+  have hh := (congrArg norm h).le.trans (norm_add_le _ _)
+  intro x hx
+  exact (hmax hx).trans (show ‖Q (u t)‖ ≤ 2 * M by linarith [hM t ht])
 
 end TauCeti
