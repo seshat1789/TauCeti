@@ -5,6 +5,8 @@ Authors: The Tau Ceti contributors
 -/
 module
 
+public import TauCeti.Analysis.ODE.WeaklySingular.Unweighted
+public import TauCeti.Analysis.Sobolev.GraphStep.Heat
 public import TauCeti.Analysis.InnerProductSpace.Complexification
 public import TauCeti.Analysis.PDE.Incompressible.MildSolution.Basic
 public import TauCeti.Analysis.PDE.Incompressible.OseenKernel.Sobolev
@@ -495,6 +497,139 @@ private theorem isNavierStokesMildSolutionAE_of_ae_eq_add_integral (hE : finrank
     exact coeFn_sobolevEmbeddingTopL hr hexp (U t)
   rw [ht, map_add, hD, ← sub_eq_add_neg]
   exact (Lp.coeFn_sub _ _).trans (hheat.sub .rfl)
+
+private theorem gradient_lifespan_small {T ν K G : ℝ} (hT : 0 ≤ T) (hν : 0 < ν) (hK : 0 ≤ K)
+    (hG : 0 ≤ G) (htime : T * G ^ 4 ≤ ((16 * K + 1)⁻¹) ^ 4 * ν ^ 3) :
+    4 * (T ^ (1 - (3 / 4 : ℝ)) / (1 - 3 / 4) * (K * ν ^ (-(3 / 4) : ℝ))) *
+      G < 1 := by
+    let k := (16 * K + 1)⁻¹
+    have hk : 0 < k := by dsimp [k]; positivity
+    change T * G ^ 4 ≤ k ^ 4 * ν ^ 3 at htime
+    have hg : T ^ (1 / 4 : ℝ) * G ≤ k * ν ^ (3 / 4 : ℝ) := by
+      have h := Real.rpow_le_rpow (mul_nonneg hT (by positivity)) htime
+        (by norm_num : (0 : ℝ) ≤ 1 / 4)
+      rw [Real.mul_rpow hT (by positivity), Real.mul_rpow (by positivity) (by positivity)] at h
+      simpa only [← Real.rpow_natCast_mul hG, ← Real.rpow_natCast_mul hk.le,
+        ← Real.rpow_natCast_mul hν.le, Nat.cast_ofNat, show (4 : ℝ) * (1 / 4) = 1 by norm_num,
+        Real.rpow_one, show (3 : ℝ) * (1 / 4) = 3 / 4 by ring] using h
+    have hcancel : ν ^ (-(3 / 4) : ℝ) * ν ^ (3 / 4 : ℝ) = 1 := by
+      rw [← Real.rpow_add hν, neg_add_cancel, Real.rpow_zero]
+    have hKk : 16 * K * k < 1 := by
+      rw [show 16 * K * k = 16 * K / (16 * K + 1) by rfl, div_lt_one (by positivity)]
+      linarith
+    calc
+      _ = 16 * K * ν ^ (-(3 / 4) : ℝ) * (T ^ (1 / 4 : ℝ) * G) := by
+        norm_num
+        ring
+      _ ≤ 16 * K * ν ^ (-(3 / 4) : ℝ) * (k * ν ^ (3 / 4 : ℝ)) := by gcongr
+      _ = 16 * K * k := by linear_combination 16 * K * k * hcancel
+      _ < 1 := hKk
+
+set_option maxHeartbeats 1600000 in
+-- Elaborating the projected fixed point unfolds the nested Sobolev graph and operator norms.
+/-- A quantitative three-dimensional strong lifespan from the gradient of an `H¹` datum.
+The lifetime condition involves only the weak gradient. The graph norm, the `L²` norm, and
+the gradient are each controlled by twice the corresponding norm of the initial datum. -/
+theorem exists_continuousOn_isNavierStokesMildSolution_of_gradient_time
+    (hE : finrank ℝ E = 3) (hr : r ≠ ∞)
+    (hexp : r⁻¹ + (finrank ℝ E : ℝ≥0∞)⁻¹ = 2⁻¹) (hs : s ≠ ∞) :
+    ∃ c : ℝ, 0 < c ∧ ∀ {ν T : ℝ}, 0 < ν → 0 ≤ T →
+      ∀ a : WeakDerivStep volume ⊤ 2 (ContinuousLinearMap.id ℝ
+          (Lp E 2 ((volume : Measure E).restrict (⊤ : Opens E)))),
+      T * ‖weakFDeriv _ a‖ ^ 4 ≤ c * ν ^ 3 →
+      ∃ u : ℝ → WeakDerivStep volume ⊤ 2 (ContinuousLinearMap.id ℝ
+          (Lp E 2 ((volume : Measure E).restrict (⊤ : Opens E)))),
+        ContinuousOn u (Icc 0 T) ∧ u 0 = a ∧
+        IsNavierStokesMildSolution p ENNReal.ofNat_ne_top ν T (topBaseL _ a)
+          (fun t ↦ sobolevEmbeddingTopL hr hexp (u t)) ∧
+        (∀ t ∈ Icc 0 T, ‖topBaseL _ (u t)‖ ≤ 2 * ‖topBaseL _ a‖) ∧
+        (∀ t ∈ Icc 0 T, ‖u t‖ ≤ 2 * ‖a‖) ∧
+        ∀ t ∈ Icc 0 T, ‖weakFDeriv _ (u t)‖ ≤ 2 * ‖weakFDeriv _ a‖ := by
+  obtain ⟨K₀, hK₀, hbil⟩ := exists_norm_oseenConvolutionW1pL_neg_tensorW1pL_le
+    (E := E) (s := s) hE hr hexp hs
+  obtain ⟨C, hC, hbound⟩ := exists_norm_oseenConvolutionW1pL_apply_le E
+  let K := K₀ + C * sobolevConst (finrank ℝ E) 2
+  have hK : 0 ≤ K := add_nonneg hK₀ (mul_nonneg hC NNReal.zero_le_coe)
+  have hK₀K : K₀ ≤ K := le_add_of_nonneg_right (mul_nonneg hC NNReal.zero_le_coe)
+  have hCK : C * sobolevConst (finrank ℝ E) 2 ≤ K := le_add_of_nonneg_left hK₀
+  let k := (16 * K + 1)⁻¹
+  have hk : 0 < k := by dsimp [k]; positivity
+  refine ⟨k ^ 4, pow_pos hk _, fun {ν T} hν hT a htime ↦ ?_⟩
+  obtain ⟨U, hU, hU₀, hheat, hM, hN⟩ :=
+    exists_continuous_heat_sobolev_path (p := 2) ENNReal.ofNat_ne_top ν a
+  let S := fun t : ℝ ↦ oseenConvolutionW1pL (E := E) hs (ENNReal.HolderTriple.le 2 r s) (ν * t)
+  let B := -tensorW1pL (E := E) s hr hexp
+  have hS (y) : ContinuousOn (fun t ↦ S t y) (Ioi 0) :=
+    continuousOn_oseenConvolutionW1pL_mul_apply hs _ hν y
+  have hSC t (ht : 0 < t) : ‖S t‖ ≤ (2 * C * ν ^ (-(3 / 4) : ℝ)) * t ^ (-(3 / 4) : ℝ) := by
+    apply ContinuousLinearMap.opNorm_le_bound _ (by positivity)
+    intro F
+    obtain ⟨h₁, h₂⟩ := hbound (mul_pos hν ht) hs (ENNReal.HolderTriple.le 2 r s) F
+    rw [neg_half_sub_eq hE hexp] at h₁ h₂
+    simp only [NNReal.coe_ofNat, show (1 - (4 : ℝ)⁻¹) = 3 / 4 by norm_num,
+      Real.mul_rpow hν.le ht.le] at h₁ h₂
+    have hc : 0 ≤ C * (ν ^ (-(3 / 4) : ℝ) * t ^ (-(3 / 4) : ℝ)) := by positivity
+    have h₃ := (norm_le_norm_prev_add_norm_weakFDeriv _ (S t F)).trans (add_le_add h₁ h₂)
+    have h₄ := mul_le_mul_of_nonneg_left (norm_prev_le _ F) hc
+    have h₅ := mul_le_mul_of_nonneg_left (norm_weakFDeriv_le _ F) hc
+    linarith only [h₃, h₄, h₅]
+  have hKN : 0 ≤ K * ν ^ (-(3 / 4) : ℝ) := by positivity
+  have hsm := gradient_lifespan_small hT hν hK (norm_nonneg (weakFDeriv _ a)) htime
+  obtain ⟨u, huc, huM, huN, hint, heq⟩ :=
+    exists_continuousOn_eq_add_integral_clm_apply_bilin_of_seminorm B (weakFDerivL _)
+      (a := 3 / 4) (by norm_num) (by norm_num) hT hS hSC hKN
+    (fun t ht x y ↦ by
+      obtain ⟨hl, hm, hd⟩ := hbil hν
+      have H := And.intro (hd t ht x y) (And.intro (hl t ht x y) (hm t ht x y))
+      rw [Real.coe_toNNReal _ (mul_nonneg hK₀ (Real.rpow_nonneg hν.le _))] at H
+      norm_num only [NNReal.coe_ofNat, show (1 - (4 : ℝ)⁻¹) = 3 / 4 by norm_num] at H
+      exact ⟨H.1.trans (by gcongr), H.2.1.trans (by gcongr), H.2.2.trans (by gcongr)⟩)
+      hU.continuousOn (fun t _ ↦ hM t) (fun t _ ↦ by simpa only [weakFDerivL_apply] using hN t) hsm
+  simp only [weakFDerivL_apply] at huN
+  have hbase (t : ℝ) (_ht : t ∈ Icc 0 T) : ‖topBaseL _ (U t)‖ ≤ ‖topBaseL _ a‖ := by
+    rw [hheat t]
+    simpa only [one_mul] using ContinuousLinearMap.le_of_opNorm_le _
+      ((heatSemigroup (E := E) (F := E) (p := 2) ENNReal.ofNat_ne_top).contracting_real (ν * t))
+      (topBaseL _ a)
+  have hbaseu : ∀ t ∈ Icc 0 T, ‖topBaseL _ (u t)‖ ≤ 2 * ‖topBaseL _ a‖ := by
+    apply norm_clm_apply_le_two_mul_of_eq_add_integral B (a := 3 / 4) (topBaseL _)
+      hT (by norm_num) huc hbase hint heq
+      (k := K * ν ^ (-(3 / 4) : ℝ) * (2 * ‖weakFDeriv _ a‖)) (by positivity)
+    · linarith only [hsm]
+    · intro t ht ξ hst
+      have hts := sub_pos.2 hst.2
+      have hss : ξ ∈ Icc 0 T := ⟨hst.1.le, hst.2.le.trans ht.2⟩
+      have hb := (hbound (mul_pos hν hts) hs (ENNReal.HolderTriple.le 2 r s)
+        (tensorW1pL _ hr hexp (u ξ) (u ξ))).1
+      rw [neg_half_sub_eq hE hexp] at hb
+      simp only [S, B, neg_apply, map_neg, norm_neg, norm_topBaseL, ContinuousLinearMap.id_apply]
+      simp only [NNReal.coe_ofNat, show (1 - (4 : ℝ)⁻¹) = 3 / 4 by norm_num,
+        Real.mul_rpow hν.le hts.le] at hb
+      have htens := (norm_tensorW1pL_le (s := s) hr hexp (u ξ) (u ξ)).2.1
+      have hb' := hb.trans (mul_le_mul_of_nonneg_left htens (by positivity))
+      calc
+        _ ≤ _ := hb'
+        _ = (t - ξ) ^ (-(3 / 4) : ℝ) * ((C * sobolevConst (finrank ℝ E) 2) *
+            ν ^ (-(3 / 4) : ℝ) * ‖weakFDeriv _ (u ξ)‖ * ‖prev _ (u ξ)‖) := by ring
+        _ ≤ _ := by gcongr; exact huN ξ hss
+  refine ⟨u, huc, ?_, ?_, hbaseu, huM, huN⟩
+  · simpa only [intervalIntegral.integral_same, add_zero, hU₀] using heq 0 ⟨le_rfl, hT⟩
+  · rw [isNavierStokesMildSolution_iff]
+    intro t ht
+    have ht' : t ∈ Icc 0 T := ⟨ht.1.le, ht.2⟩
+    have hD : sobolevEmbeddingTopL hr hexp (∫ τ in 0..t, S (t - τ) (B (u τ) (u τ))) =
+        -oseenDuhamel (ENNReal.HolderTriple.le r r p) ν (fun t ↦ sobolevEmbeddingTopL hr hexp (u t))
+          (fun t ↦ sobolevEmbeddingTopL hr hexp (u t)) t := by
+      rw [← ContinuousLinearMap.intervalIntegral_comp_comm _ (hint t ht'), oseenDuhamel_def,
+        ← intervalIntegral.integral_neg]
+      exact intervalIntegral.integral_congr fun τ _ ↦
+        sobolevEmbeddingTopL_oseenConvolutionW1pL_neg_tensorW1pL hr hexp hs _ _ _
+    have hH : ⇑(sobolevEmbeddingTopL hr hexp (U t)) =ᵐ[volume]
+        (heatSemigroup (p := 2) ENNReal.ofNat_ne_top).realOperator (ν * t) (topBaseL _ a) := by
+      rw [← hheat t, coeFn_topBaseL, ContinuousLinearMap.id_apply]
+      exact coeFn_sobolevEmbeddingTopL hr hexp (U t)
+    rw [heq t ht', map_add, hD, ← sub_eq_add_neg]
+    exact (Lp.coeFn_sub _ _).trans (hH.sub .rfl)
 
 end Existence
 
