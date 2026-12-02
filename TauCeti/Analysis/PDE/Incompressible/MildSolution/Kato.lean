@@ -299,6 +299,40 @@ private theorem inv_sub_inv_toReal_of_holderTriple_self :
   rw [ENNReal.toReal_add hrinv hrinv, ENNReal.toReal_inv, ENNReal.toReal_inv] at ht
   simpa only [one_div] using sub_eq_iff_eq_add.mpr ht.symm
 
+private theorem exists_subcritical_oseen_bound :
+    let a := (1 + (Module.finrank ℝ E : ℝ) / r.toReal) / 2
+    ∃ C : ℝ, 0 ≤ C ∧ ∀ {ν : ℝ}, 0 < ν → ∀ t : ℝ, 0 < t →
+      ‖oseenConvolutionL (E := E) (ENNReal.HolderTriple.le r r p) (ν * t)‖ ≤
+        C * ν ^ (-a) * t ^ (-a) := by
+  intro a
+  obtain ⟨C, hC, hS⟩ := exists_norm_oseenConvolutionL_le E
+  refine ⟨C, hC, fun hν t ht ↦ ?_⟩
+  refine (hS (mul_pos hν ht) _).trans_eq ?_
+  rw [inv_sub_inv_toReal_of_holderTriple_self (p := p) (r := r)]
+  have hpow : -(1 / 2 : ℝ) - (Module.finrank ℝ E : ℝ) / 2 * (1 / r.toReal) = -a := by
+    dsimp [a]; ring
+  rw [hpow, Real.mul_rpow hν.le ht.le, mul_assoc]
+
+/-- Continuity of a subcritical path suffices for absolute time integrability of its Oseen
+quadratic term at every point of the closed interval. -/
+theorem intervalIntegrable_oseenConvolutionL_tensorLpL_of_subcritical
+    (hd : (Module.finrank ℝ E : ℝ) < r.toReal) (hr : r ≠ ∞) (hν : 0 < ν)
+    {u : ℝ → Lp E r (volume : Measure E)} (cu : ContinuousOn u (Icc 0 T)) (ht : t ∈ Icc 0 T) :
+    IntervalIntegrable (fun s ↦ oseenConvolutionL (ENNReal.HolderTriple.le r r p) (ν * (t - s))
+      (tensorLpL p (u s) (u s))) volume 0 t := by
+  let a := (1 + (Module.finrank ℝ E : ℝ) / r.toReal) / 2
+  have hr₀ := lt_of_le_of_lt (Nat.cast_nonneg _) hd
+  have ha : a < 1 := by dsimp [a]; linarith [(div_lt_one hr₀).mpr hd]
+  obtain ⟨C, -, hS⟩ := exists_subcritical_oseen_bound (p := p) (r := r) (E := E)
+  let F (s : ℝ) := tensorLpL p (u s) (u s)
+  have hF : ContinuousOn (fun s : ℝ ↦ s ^ (0 : ℝ) • F s) (Icc 0 T) := by
+    simp only [F, Real.rpow_zero, one_smul]
+    fun_prop
+  exact intervalIntegrable_clm_apply_of_norm_le_rpow
+    (S := fun t ↦ oseenConvolutionL (E := E) (ENNReal.HolderTriple.le r r p) (ν * t))
+    (f := F) (a := a) (b := 0) (continuousOn_oseenConvolutionL_mul_apply _ hr hν)
+    (hS hν) hF ha (by norm_num) ht
+
 private theorem subcritical_fixedPoint_smallness {C b ν a T M : ℝ} (hC : 0 ≤ C) (hb : 0 ≤ b)
     (hν : 0 < ν) (htime : T ^ (1 - a) * M ≤ (8 * (C * b + 1))⁻¹ * ν ^ a) :
     4 * (C * ν ^ (-a) * b * T ^ (1 - a) * 1) * M < 1 := by
@@ -331,7 +365,7 @@ theorem exists_isNavierStokesMildSolution_of_subcritical_time_norm_le
   have hr₀ := lt_of_le_of_lt (Nat.cast_nonneg _) hd
   have ha₀ : 0 < a := by dsimp [a]; positivity
   have ha : a < 1 := by dsimp [a]; linarith [(div_lt_one hr₀).mpr hd]
-  obtain ⟨C, hC, hS⟩ := exists_norm_oseenConvolutionL_le E
+  obtain ⟨C, hC, hS⟩ := exists_subcritical_oseen_bound (p := p) (r := r) (E := E)
   let b := beta a (1 - a)
   have hb : 0 < b := beta_pos ha₀ (sub_pos.mpr ha)
   let c := (8 * (C * b + 1))⁻¹
@@ -346,16 +380,8 @@ theorem exists_isNavierStokesMildSolution_of_subcritical_time_norm_le
         (one_mul _))
   let B : Lp E r (volume : Measure E) →L[ℝ] Lp E r (volume : Measure E) →L[ℝ]
       Lp (E →L[ℝ] E) p (volume : Measure E) := -tensorLpL p
-  have hSC (t : ℝ) (ht : 0 < t) :
-      ‖oseenConvolutionL (E := E) (ENNReal.HolderTriple.le r r p) (ν * t)‖ ≤
-        C * ν ^ (-a) * t ^ (-a) := by
-    refine (hS (mul_pos hν ht) _).trans_eq ?_
-    rw [inv_sub_inv_toReal_of_holderTriple_self (p := p) (r := r)]
-    have hpow : -(1 / 2 : ℝ) - (Module.finrank ℝ E : ℝ) / 2 * (1 / r.toReal) = -a := by
-      dsimp [a]; ring
-    rw [hpow, Real.mul_rpow hν.le ht.le, mul_assoc]
   obtain ⟨u, hu, hbound, heq⟩ := exists_continuousOn_eq_add_integral_clm_apply_bilin B ha₀ ha hT
-    (continuousOn_oseenConvolutionL_mul_apply _ hr hν) hSC zero_le_one norm_neg_tensorLpL_le
+    (continuousOn_oseenConvolutionL_mul_apply _ hr hν) (hS hν) zero_le_one norm_neg_tensorLpL_le
     hU.continuousOn (fun t _ ↦ hUM t) (subcritical_fixedPoint_smallness hC hb.le hν htime)
   refine ⟨u, ?_, hu, ?_, hbound⟩
   · rw [isNavierStokesMildSolution_iff]
@@ -366,6 +392,15 @@ theorem exists_isNavierStokesMildSolution_of_subcritical_time_norm_le
     exact (Lp.ext_iff.mp h).trans (Lp.coeFn_sub _ _)
   · simpa [U] using heq 0 (left_mem_Icc.mpr hT)
 
+
+omit [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] in
+/-- For the doubled dimension exponent the spatial ratio is one half. -/
+theorem finrank_div_toReal_eq_half_of_holderTriple (hd : (Module.finrank ℝ E : ℝ≥0∞) = p) :
+    (Module.finrank ℝ E : ℝ) / r.toReal = 1 / 2 := by
+  have he := finrank_div_two_mul_sub (r := r) hd
+  rw [inv_sub_inv_toReal_of_holderTriple_self (p := p) (r := r)] at he
+  linarith [show (Module.finrank ℝ E : ℝ) / 2 * (1 / r.toReal) =
+    ((Module.finrank ℝ E : ℝ) / r.toReal) / 2 by ring]
 
 variable (E p r) in
 /-- **Subcritical local existence with an explicit time bound.** For initial velocity in
@@ -379,11 +414,7 @@ theorem exists_isNavierStokesMildSolution_of_time_norm_le
           IsNavierStokesMildSolution p hr ν T u₀ u ∧ ContinuousOn u (Icc 0 T) ∧
           u 0 = u₀ ∧ ∀ t ∈ Icc 0 T, ‖u t‖ ≤ 2 * ‖u₀‖ := by
   have hr₀ := ENNReal.toReal_pos (zero_lt_one.trans_le (Fact.out : 1 ≤ r)).ne' hr
-  have he := finrank_div_two_mul_sub (r := r) hd
-  rw [inv_sub_inv_toReal_of_holderTriple_self (p := p) (r := r)] at he
-  have he' : (Module.finrank ℝ E : ℝ) / r.toReal = 1 / 2 := by
-    linarith [show (Module.finrank ℝ E : ℝ) / 2 * (1 / r.toReal) =
-      ((Module.finrank ℝ E : ℝ) / r.toReal) / 2 by ring]
+  have he' := finrank_div_toReal_eq_half_of_holderTriple (r := r) hd
   have hd' : (Module.finrank ℝ E : ℝ) < r.toReal := (div_lt_one hr₀).1 (by rw [he']; norm_num)
   have h := exists_isNavierStokesMildSolution_of_subcritical_time_norm_le E p r hd' hr
   simpa only [he', show (1 + 1 / 2 : ℝ) / 2 = 3 / 4 by norm_num,
@@ -419,6 +450,42 @@ theorem exists_isNavierStokesMildSolution_of_time_mul_norm_pow_le
 
 /-! ### Existence and uniqueness -/
 
+/-- Uniqueness in the weighted class for general subcritical spatial exponent. -/
+theorem IsNavierStokesMildSolution.eqOn_of_subcritical {p₀ : ℝ≥0∞} [Fact (1 ≤ p₀)] {hp : p₀ ≠ ∞}
+    {u₀ : Lp E p₀ (volume : Measure E)}
+    {u v : ℝ → Lp E r (volume : Measure E)} (hu : IsNavierStokesMildSolution p hp ν T u₀ u)
+    (hv : IsNavierStokesMildSolution p hp ν T u₀ v)
+    (hd : (Module.finrank ℝ E : ℝ) < r.toReal) (hr : r ≠ ∞)
+    (hν : 0 < ν)
+    (hu' : ContinuousOn
+      (fun t ↦ t ^ (1 - (1 + (Module.finrank ℝ E : ℝ) / r.toReal) / 2) • u t) (Icc 0 T))
+    (hv' : ContinuousOn
+      (fun t ↦ t ^ (1 - (1 + (Module.finrank ℝ E : ℝ) / r.toReal) / 2) • v t) (Icc 0 T)) :
+    EqOn u v (Ioc 0 T) := by
+  rcases subsingleton_or_nontrivial E with hE | hE
+  · intro t _
+    exact Lp.ext (Filter.Eventually.of_forall fun _ ↦ Subsingleton.elim _ _)
+  let a := (1 + (Module.finrank ℝ E : ℝ) / r.toReal) / 2
+  have hr₀ := lt_of_le_of_lt (Nat.cast_nonneg _) hd
+  have hd₀ : (0 : ℝ) < Module.finrank ℝ E := by exact_mod_cast Module.finrank_pos
+  have ha : a < 1 := by dsimp [a]; linarith [(div_lt_one hr₀).mpr hd]
+  have ha' : 1 / 2 < a := by dsimp [a]; linarith [div_pos hd₀ hr₀]
+  let hpr := ENNReal.HolderTriple.le r r p
+  let U := fun t ↦ u t + oseenDuhamel hpr ν u u t
+  have heq (w : ℝ → Lp E r (volume : Measure E)) (hw : IsNavierStokesMildSolution p hp ν T u₀ w)
+      (t : ℝ) (ht : t ∈ Ioc 0 T) : w t + oseenDuhamel hpr ν w w t = U t :=
+    Lp.ext ((hw.add_oseenDuhamel_ae_eq ht).trans (hu.add_oseenDuhamel_ae_eq ht).symm)
+  obtain ⟨C, -, hSCr⟩ := exists_subcritical_oseen_bound (p := p) (r := r) (E := E)
+  apply eqOn_of_eq_add_integral_clm_apply_bilin (U := U) (B := -tensorLpL p)
+    (κ := 1 - a) (by linarith) (by linarith) (continuousOn_oseenConvolutionL_mul_apply _ hr hν)
+    (by simpa only [sub_sub_cancel] using hSCr hν) hu' hv'
+  all_goals
+    intro t ht
+    simp only [neg_apply, map_neg, intervalIntegral.integral_neg, ← oseenDuhamel_def,
+      ← sub_eq_add_neg]
+    apply eq_sub_of_add_eq
+    first | exact heq u hu t ht | exact heq v hv t ht
+
 /-- **Uniqueness in Kato's class.** Let `p = d`, the dimension of `E`, `r = 2d` and `ν > 0`.
 Two mild solutions with the same initial datum in any `L^p₀`, `1 ≤ p₀ < ∞`, agree on `(0, T]`
 if their time-weighted paths `t^(1/4) u(t)` and `t^(1/4) v(t)` are continuous on `[0, T]` in
@@ -431,21 +498,11 @@ theorem IsNavierStokesMildSolution.eqOn {p₀ : ℝ≥0∞} [Fact (1 ≤ p₀)] 
     (hu' : ContinuousOn (fun t ↦ t ^ (1 / 4 : ℝ) • u t) (Icc 0 T))
     (hv' : ContinuousOn (fun t ↦ t ^ (1 / 4 : ℝ) • v t) (Icc 0 T)) :
     EqOn u v (Ioc 0 T) := by
-  let hpr := ENNReal.HolderTriple.le r r p
-  let U := fun t ↦ u t + oseenDuhamel hpr ν u u t
-  have heq (w : ℝ → Lp E r (volume : Measure E)) (hw : IsNavierStokesMildSolution p hp ν T u₀ w)
-      (t : ℝ) (ht : t ∈ Ioc 0 T) : w t + oseenDuhamel hpr ν w w t = U t :=
-    Lp.ext ((hw.add_oseenDuhamel_ae_eq ht).trans (hu.add_oseenDuhamel_ae_eq ht).symm)
-  obtain ⟨C, -, hS⟩ := exists_oseenConvolutionL_mul_bounds E p r hd
-  obtain ⟨⟨hSr, hSCr⟩, -⟩ := hS hν
-  apply eqOn_of_eq_add_integral_clm_apply_bilin (U := U) (B := -tensorLpL p)
-    (by norm_num) (by norm_num) hSr hSCr hu' hv'
-  all_goals
-    intro t ht
-    simp only [neg_apply, map_neg, intervalIntegral.integral_neg, ← oseenDuhamel_def,
-      ← sub_eq_add_neg]
-    apply eq_sub_of_add_eq
-    first | exact heq u hu t ht | exact heq v hv t ht
+  have hr : r ≠ ∞ := ENNReal.HolderTriple.ne_top_of_self (ne_top_of_finrank_eq hd)
+  have hr₀ := ENNReal.toReal_pos (zero_lt_one.trans_le (Fact.out : 1 ≤ r)).ne' hr
+  have he := finrank_div_toReal_eq_half_of_holderTriple (r := r) hd
+  have hd' : (Module.finrank ℝ E : ℝ) < r.toReal := (div_lt_one hr₀).1 (by rw [he]; norm_num)
+  apply hu.eqOn_of_subcritical hv hd' hr hν <;> norm_num [he] at * <;> assumption
 
 variable (E p r) in
 /-- **Kato's theorem for small data.** Let `p = d`, the dimension of `E`, and `r = 2d`. There is a

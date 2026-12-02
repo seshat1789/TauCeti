@@ -167,8 +167,8 @@ private theorem subcritical_mild_iff {ν T : ℝ} {a : Lp E r (volume : Measure 
 
 /-- Splicing a continuous subcritical solution onto a positive-time endpoint continues the
 original mild equation and preserves the initial value and all earlier path values. -/
-theorem IsNavierStokesMildSolution.exists_continuation_of_restart
-    {ν τ T : ℝ} (hr : r ≠ ∞) (hd : (Module.finrank ℝ E : ℝ≥0∞) = p)
+theorem IsNavierStokesMildSolution.exists_continuation_of_subcritical
+    {ν τ T : ℝ} (hr : r ≠ ∞) (hd : (Module.finrank ℝ E : ℝ) < r.toReal)
     (hν : 0 < ν) (hτ : 0 < τ)
     {a : Lp E r (volume : Measure E)} {u v : ℝ → Lp E r (volume : Measure E)}
     (hu : IsNavierStokesMildSolution p hr ν τ a u) (cu : ContinuousOn u (Icc 0 τ))
@@ -191,10 +191,8 @@ theorem IsNavierStokesMildSolution.exists_continuation_of_restart
   · let h := t - τ
     have hh : h ∈ Ioc 0 T := ⟨sub_pos.mpr (lt_of_not_ge htτ), by dsimp [h]; linarith [ht.2]⟩
     have ht' : t = τ + h := by dsimp [h]; ring
-    have cw : ContinuousOn (fun s ↦ s ^ (1 / 4 : ℝ) • z s) (Icc 0 (τ + T)) :=
-      (show Continuous (fun s : ℝ ↦ s ^ (1 / 4 : ℝ)) by fun_prop).continuousOn.smul cz
     have hi {s : ℝ} (hs' : s ∈ Icc 0 (τ + T)) :=
-      intervalIntegrable_oseenConvolutionL_tensorLpL hd hν cw cw hs'
+      intervalIntegrable_oseenConvolutionL_tensorLpL_of_subcritical (p := p) hd hr hν cz hs'
     have hsplit := oseenDuhamel_add (ENNReal.HolderTriple.le r r p) hr hν hτ.le hh.1.le
       (hi ⟨hτ.le, by linarith [hh.2, hh.1]⟩) (hi ⟨by linarith [hh.1], by linarith [hh.2]⟩)
     rw [ht', hs h ⟨hh.1.le, hh.2⟩, hsplit,
@@ -206,5 +204,21 @@ theorem IsNavierStokesMildSolution.exists_continuation_of_restart
       Semigroups.StronglyContinuousSemigroup.realOperator_add_apply _ _ _
         (mul_nonneg hν.le hh.1.le) (mul_nonneg hν.le hτ.le)]
     abel
+
+/-- Splicing a continuous subcritical solution onto a positive-time endpoint continues the
+original mild equation and preserves the initial value and all earlier path values. -/
+theorem IsNavierStokesMildSolution.exists_continuation_of_restart
+    {ν τ T : ℝ} (hr : r ≠ ∞) (hd : (Module.finrank ℝ E : ℝ≥0∞) = p)
+    (hν : 0 < ν) (hτ : 0 < τ)
+    {a : Lp E r (volume : Measure E)} {u v : ℝ → Lp E r (volume : Measure E)}
+    (hu : IsNavierStokesMildSolution p hr ν τ a u) (cu : ContinuousOn u (Icc 0 τ))
+    (hv : IsNavierStokesMildSolution p hr ν T (u τ) v) (cv : ContinuousOn v (Icc 0 T))
+    (hv₀ : v 0 = u τ) :
+    ∃ z, IsNavierStokesMildSolution p hr ν (τ + T) a z ∧ ContinuousOn z (Icc 0 (τ + T)) ∧
+      EqOn z u (Icc 0 τ) ∧ ∀ h ∈ Icc 0 T, z (τ + h) = v h := by
+  have hr₀ := ENNReal.toReal_pos (zero_lt_one.trans_le (Fact.out : 1 ≤ r)).ne' hr
+  have he := finrank_div_toReal_eq_half_of_holderTriple (r := r) hd
+  exact hu.exists_continuation_of_subcritical hr ((div_lt_one hr₀).1 (by rw [he]; norm_num))
+    hν hτ cu hv cv hv₀
 
 end TauCeti
