@@ -19,6 +19,9 @@ exponent infinity, on second-countable metric spaces with measurable opens and a
 marginal, the bound is an equality. Gluing along the support of a near-optimal plan
 provides a metric coupling with half the distortion as its cross-distance bound.
 
+For positive exponents below one, the quasi-triangle inequality yields the larger factor
+`2^(1/p)`.
+
 ## References
 
 * K.-T. Sturm, *The space of spaces: curvature bounds and gradient flows on the space of metric
@@ -27,7 +30,7 @@ provides a metric coupling with half the distortion as its cross-distance bound.
 
 public section
 
-open MeasureTheory
+open MeasureTheory ENNReal
 open scoped ENNReal
 
 namespace TauCeti
@@ -37,13 +40,14 @@ variable {X Y : Type*} [PseudoEMetricSpace X] [PseudoEMetricSpace Y]
 variable [MeasurableSpace X] [MeasurableSpace Y]
   [OpensMeasurableSpace (X × X)] [OpensMeasurableSpace (Y × Y)] [OpensMeasurableSpace (X × Y)]
 
-/-- The distortion of a probability plan between distance kernels is at most twice its
-transportation cost in any metric coupling, for all exponents `1 ≤ p ≤ ∞`. -/
-theorem gromovWassersteinDistortion_edist_le_two_mul_eLpNorm {f : X → Y → ℝ≥0∞}
-    (hf : IsMetricCoupling f) (π : Measure (X × Y)) [IsProbabilityMeasure π] {p : ℝ≥0∞}
-    (hp : 1 ≤ p) :
+/-- The distortion of a probability plan between distance kernels is controlled by its
+transportation cost in any metric coupling, with the quasi-triangle
+constant for exponents below one. -/
+theorem gromovWassersteinDistortion_edist_le_lpAddConst_mul_eLpNorm {f : X → Y → ℝ≥0∞}
+    (hf : IsMetricCoupling f) (π : Measure (X × Y)) [IsProbabilityMeasure π] (p : ℝ≥0∞) :
     gromovWassersteinDistortion p (fun z : X × X ↦ edist z.1 z.2)
-      (fun z : Y × Y ↦ edist z.1 z.2) π ≤ 2 * eLpNorm (fun z : X × Y ↦ f z.1 z.2) p π := by
+      (fun z : Y × Y ↦ edist z.1 z.2) π ≤
+      (LpAddConst p * 2) * eLpNorm (fun z : X × Y ↦ f z.1 z.2) p π := by
   let c : X × Y → ℝ≥0∞ := fun z ↦ f z.1 z.2
   have hc : AEStronglyMeasurable c π := hf.continuous.aestronglyMeasurable
   have hX : Measurable fun z : X × X ↦ edist z.1 z.2 := continuous_edist.measurable
@@ -56,11 +60,40 @@ theorem gromovWassersteinDistortion_edist_le_two_mul_eLpNorm {f : X → Y → �
         fun_prop
       · simpa only [eNorm_eq_self, Pi.add_apply, Function.comp_apply, c] using
           hf.edist_edist_le_add z.1.1 z.2.1 z.1.2 z.2.2
-    _ ≤ eLpNorm (c ∘ Prod.fst) p (π.prod π) + eLpNorm (c ∘ Prod.snd) p (π.prod π) :=
-      eLpNorm_add_le hp
+    _ ≤ LpAddConst p *
+        (eLpNorm (c ∘ Prod.fst) p (π.prod π) + eLpNorm (c ∘ Prod.snd) p (π.prod π)) :=
+      eLpNorm_add_le' p
     _ = _ := by
       rw [eLpNorm_comp_measurePreserving hc measurePreserving_fst,
-        eLpNorm_comp_measurePreserving hc measurePreserving_snd, two_mul]
+        eLpNorm_comp_measurePreserving hc measurePreserving_snd, ← two_mul, mul_assoc]
+
+/-- The distortion of a probability plan between distance kernels is at most twice its
+transportation cost in any metric coupling, for all exponents `1 ≤ p ≤ ∞`. -/
+theorem gromovWassersteinDistortion_edist_le_two_mul_eLpNorm {f : X → Y → ℝ≥0∞}
+    (hf : IsMetricCoupling f) (π : Measure (X × Y)) [IsProbabilityMeasure π] {p : ℝ≥0∞}
+    (hp : 1 ≤ p) :
+    gromovWassersteinDistortion p (fun z : X × X ↦ edist z.1 z.2)
+      (fun z : Y × Y ↦ edist z.1 z.2) π ≤ 2 * eLpNorm (fun z : X × Y ↦ f z.1 z.2) p π := by
+  simpa only [LpAddConst_of_one_le hp, one_mul] using
+    gromovWassersteinDistortion_edist_le_lpAddConst_mul_eLpNorm hf π p
+
+/-- Sturm's unhalved distortion distance for the extended distance kernels is bounded by a factor of
+`2 * LpAddConst p` times
+the transportation distance. A probability first marginal suffices. -/
+theorem gromovWassersteinEDist_edist_le_lpAddConst_mul_sturmEDist (μ : Measure X)
+    [IsProbabilityMeasure μ]
+    (ν : Measure Y) (p : ℝ≥0∞) :
+    gromovWassersteinEDist p μ (fun z : X × X ↦ edist z.1 z.2) ν (fun z : Y × Y ↦ edist z.1 z.2) ≤
+      (LpAddConst p * 2) * sturmEDist p μ ν := by
+  rw [← ENNReal.div_le_iff' (mul_ne_zero (LpAddConst_ne_zero _) two_ne_zero)
+    (ENNReal.mul_ne_top (LpAddConst_lt_top _).ne ENNReal.ofNat_ne_top)]
+  apply le_sturmEDist
+  intro f hf π hπ
+  have : IsProbabilityMeasure π := hπ.isProbabilityMeasure
+  apply ENNReal.div_le_of_le_mul
+  rw [mul_comm]
+  exact (gromovWassersteinEDist_le hπ _ _ _).trans
+    (gromovWassersteinDistortion_edist_le_lpAddConst_mul_eLpNorm hf π p)
 
 /-- Sturm's unhalved distortion distance for the extended distance kernels is bounded by twice
 the transportation distance. A probability first marginal suffices. -/
@@ -68,14 +101,20 @@ theorem gromovWassersteinEDist_edist_le_two_mul_sturmEDist (μ : Measure X) [IsP
     (ν : Measure Y) {p : ℝ≥0∞} (hp : 1 ≤ p) :
     gromovWassersteinEDist p μ (fun z : X × X ↦ edist z.1 z.2) ν (fun z : Y × Y ↦ edist z.1 z.2) ≤
       2 * sturmEDist p μ ν := by
-  rw [← ENNReal.div_le_iff' two_ne_zero ENNReal.ofNat_ne_top]
-  apply le_sturmEDist
-  intro f hf π hπ
-  have : IsProbabilityMeasure π := hπ.isProbabilityMeasure
-  apply ENNReal.div_le_of_le_mul
-  rw [mul_comm]
-  exact (gromovWassersteinEDist_le hπ _ _ _).trans
-    (gromovWassersteinDistortion_edist_le_two_mul_eLpNorm hf π hp)
+  simpa only [LpAddConst_of_one_le hp, one_mul] using
+    gromovWassersteinEDist_edist_le_lpAddConst_mul_sturmEDist μ ν p
+
+/-- At every exponent strictly between zero and one the comparison factor is `2^(1/p)`. -/
+theorem gromovWassersteinEDist_edist_le_two_rpow_mul_sturmEDist
+    (μ : Measure X) [IsProbabilityMeasure μ] (ν : Measure Y) {p : ℝ≥0∞}
+    (hp : p ∈ Set.Ioo 0 1) :
+    gromovWassersteinEDist p μ (fun z : X × X ↦ edist z.1 z.2) ν (fun z : Y × Y ↦ edist z.1 z.2) ≤
+      (2 : ℝ≥0∞) ^ (1 / p.toReal) * sturmEDist p μ ν := by
+  have h : (2 : ℝ≥0∞) ^ (1 / p.toReal - 1) * 2 = 2 ^ (1 / p.toReal) := by
+    conv_lhs => rhs; rw [← ENNReal.rpow_one 2]
+    rw [← ENNReal.rpow_add _ _ two_ne_zero ENNReal.ofNat_ne_top, sub_add_cancel]
+  simpa only [LpAddConst, hp, ite_true, h] using
+    gromovWassersteinEDist_edist_le_lpAddConst_mul_sturmEDist μ ν p
 
 /-- For real-valued distance kernels on pseudometric spaces, the same comparison recovers
 Sturm's original inequality, including the exponent infinity. -/
@@ -88,6 +127,18 @@ theorem gromovWassersteinEDist_dist_le_two_mul_sturmEDist {A B : Type*}
   simpa only [gromovWassersteinEDist_def, gromovWassersteinDistortion_def,
     edist_edist_edist_eq_edist_dist] using
     gromovWassersteinEDist_edist_le_two_mul_sturmEDist μ ν hp
+
+/-- For the usual distance kernels, the subunit-exponent factor is also `2^(1/p)`. -/
+theorem gromovWassersteinEDist_dist_le_two_rpow_mul_sturmEDist {A B : Type*}
+    [PseudoMetricSpace A] [PseudoMetricSpace B] [MeasurableSpace A] [MeasurableSpace B]
+    [OpensMeasurableSpace (A × A)] [OpensMeasurableSpace (B × B)] [OpensMeasurableSpace (A × B)]
+    (μ : Measure A) [IsProbabilityMeasure μ] (ν : Measure B) {p : ℝ≥0∞}
+    (hp : p ∈ Set.Ioo 0 1) :
+    gromovWassersteinEDist p μ (fun z : A × A ↦ dist z.1 z.2) ν (fun z : B × B ↦ dist z.1 z.2) ≤
+      (2 : ℝ≥0∞) ^ (1 / p.toReal) * sturmEDist p μ ν := by
+  simpa only [gromovWassersteinEDist_def, gromovWassersteinDistortion_def,
+    edist_edist_edist_eq_edist_dist] using
+    gromovWassersteinEDist_edist_le_two_rpow_mul_sturmEDist μ ν hp
 
 section Infinity
 
