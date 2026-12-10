@@ -1,0 +1,45 @@
+{
+  "grid": {
+    "strata": "0..3",
+    "amplitudes": [
+      "0",
+      "1/2",
+      "1",
+      "2"
+    ],
+    "floor": "0..2 per stratum",
+    "extra_draws": "0..4"
+  },
+  "counts": {
+    "feasible_problems": 9421,
+    "allocations": 62701,
+    "global_minimizers": 11791,
+    "floor_only_allocations": 1885,
+    "infeasible_empty_budget_cases": 4,
+    "with_zero_count": 6421,
+    "transfers": 210240,
+    "neutral_transfers": 23184
+  },
+  "tie_example": {
+    "amplitudes": [
+      1,
+      1
+    ],
+    "floor": [
+      1,
+      1
+    ],
+    "budget": 3,
+    "optimal_allocations": [
+      [
+        1,
+        2
+      ],
+      [
+        2,
+        1
+      ]
+    ],
+    "objective": "3/2"
+  }
+}
