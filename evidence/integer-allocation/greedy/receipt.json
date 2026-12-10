@@ -1,0 +1,38 @@
+{
+  "grid": {
+    "strata": "0..3",
+    "amplitudes": [
+      "0",
+      "1/2",
+      "1",
+      "2"
+    ],
+    "floors": "0..2 per stratum",
+    "extra_draws": "0..4"
+  },
+  "counts": {
+    "budgets_checked": 9421,
+    "allocations_compared": 62701,
+    "greedy_paths_checked": 17908,
+    "greedy_endpoints_checked": 11791,
+    "zero_draw_cases": 1885,
+    "infeasible_budgets": 4,
+    "tie_branch_points": 2073
+  },
+  "arbitrary_start": {
+    "start": [
+      4,
+      1
+    ],
+    "greedy": [
+      4,
+      2
+    ],
+    "cost": "3/4",
+    "better": [
+      3,
+      3
+    ],
+    "better_cost": "2/3"
+  }
+}
