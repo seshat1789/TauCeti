@@ -1,0 +1,6 @@
+n = 1 sign = 0 fitted minus plain = 0
+n = 2 sign = -1 fitted minus plain = -3/128
+n = 3 sign = 1 fitted minus plain = 1/512
+n = 4 sign = -1 fitted minus plain = -9/2048
+n = 6 sign = 1 fitted minus plain = 527/327680
+n = 17 sign = -1 fitted minus plain = -120816321671757/93551946849320960
